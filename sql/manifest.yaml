@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql
+  labels:
+    component: mysql
+    project: roboshop
+    tier: database
+type: Opaque
+data:
+  MYSQL_ROOT_PASSWORD: "Um9ib1Nob3BAMQ=="
+----
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql-svc-headless
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: sql
+    tier: database
+spec:
+  clusterIP: None
+  selector:
+    project: roboshop
+    component: sql
+    tier: database
+  ports:
+  - port: 5432
+    targetPort: 5432
+--------
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql-svc-normal
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: sql
+    tier: database
+spec:
+  selector:
+    project: roboshop
+    component: sql
+    tier: database
+  ports:
+  - port: 5432
+    targetPort: 5432
+------------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sql
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: sql
+    tier: database
+spec:
+  serviceName: sql-svc-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      project: roboshop
+      component: sql
+      tier: database
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        component: sql
+        tier: database
+    spec:
+      containers:
+      - name: sql
+        image:  joindevops/mysql:v1
+        envFrom:
+        - secretRef:
+            name: mysql
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+volumeClaimTemplates:
+- metadata:
+    name: mysql-data
+  spec:
+    accessModes: [ReadWriteOnce]
+    storageClassName: "roboshop-ebs"
+    resources:
+      requests:
+        storage: 2Gi    

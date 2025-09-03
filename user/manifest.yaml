@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: user
+    tier: app
+data:
+  MONGO_URL: "mongodb://mongodb:27017/users"
+  REDIS_URL: "redis://redis:6379"
+  MONGO: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: user
+    tier: app
+spec:
+ replicas: 1
+ selector:
+   matchLabels:
+     project: roboshop
+     component: user
+     tier: app
+ template:
+    metadata:
+      labels:
+        project: roboshop
+        component: user
+        tier: app
+    spec:
+      containers:
+      - name: user
+        image: joindevops/user:v1
+        envFrom:
+        - configMapRef:
+            name: user
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 100m
+            memory: 512Mi
+---------
+apiVersion: v1
+kind: Service
+metadata:
+  name: user
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: user
+    tier: app
+spec:
+  selector:
+    project: roboshop
+    component: user
+    tier: app
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+----
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+    name: user
+    namespace: roboshop
+    labels:
+        project: roboshop
+        component: user
+        tier: app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: user
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 10
